@@ -1,0 +1,79 @@
+# =============================================================================
+#  Render Blueprint · Sistema Inteligente de Control de Peaje
+#  Render > New > Blueprint > conecte https://github.com/saraquenta/laboratorio-final
+#  Crea: PostgreSQL gratuito + Web Service Docker (web/Dockerfile) con HTTPS automático.
+#  Las variables con "sync: false" se piden en el asistente (secretos, no van en Git).
+# =============================================================================
+databases:
+  - name: peaje-db
+    plan: free
+    databaseName: peaje
+    user: peaje
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: peaje-ia-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./web/Dockerfile
+    dockerContext: ./web
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: Control de Peaje IA
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true          # start.sh lo convierte a formato base64: de 32 bytes si hace falta
+      - key: APP_URL
+        sync: false                  # https://<su-servicio>.onrender.com
+      - key: FORCE_HTTPS
+        value: "true"
+      - key: APP_LOCALE
+        value: es
+      - key: APP_TIMEZONE
+        value: America/La_Paz
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: peaje-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false                  # https://<su-servicio>.onrender.com/auth/google/callback
+      - key: GOOGLE_ANDROID_CLIENT_IDS
+        sync: false
+      - key: BROADCAST_CONNECTION
+        value: pusher
+      - key: PUSHER_APP_ID
+        sync: false
+      - key: PUSHER_APP_KEY
+        sync: false
+      - key: PUSHER_APP_SECRET
+        sync: false
+      - key: PUSHER_APP_CLUSTER
+        value: sa1
+      - key: INFERENCE_URL
+        sync: false                  # https://<POD_ID>-8000.proxy.runpod.net
+      - key: INFERENCE_TOKEN
+        sync: false
+      - key: OLLAMA_MODEL
+        value: qwen2.5:7b

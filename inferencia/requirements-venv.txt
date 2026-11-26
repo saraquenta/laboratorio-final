@@ -1,0 +1,30 @@
+# =====================================================================
+#  Entorno VENV "peaje-venv" (Python 3.11) · servidor FastAPI + M1..M4 + lector fast-plate-ocr
+#  Crear (RunPod, reutiliza el PyTorch CUDA de la plantilla):
+#     python3.11 -m venv --system-site-packages /workspace/entornos/peaje-venv
+#     /workspace/entornos/peaje-venv/bin/pip install -r requirements-venv.txt
+#  Sin GPU / fuera de RunPod: instale antes torch==2.5.1 torchvision==0.20.1 desde https://pytorch.org
+# =====================================================================
+
+# --- API ---
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+httpx==0.28.1
+
+# --- Visión por computadora ---
+ultralytics==8.4.219
+opencv-python-headless==4.13.0.92
+numpy==2.3.5
+pyyaml==6.0.4
+pillow==13.0.0
+
+# --- M1: detector ONNX + lector de placas (entorno venv del bono +5) ---
+onnxruntime==1.32.0
+fast-plate-ocr[onnx]==1.1.0
+
+# --- Codificador de texto para los prompts de YOLOE (fallback zero-shot de M2/M3) ---
+clip @ git+https://github.com/ultralytics/CLIP.git
+
+# --- Diagnóstico ---
+psutil==7.2.2

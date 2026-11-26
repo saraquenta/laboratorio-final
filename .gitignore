@@ -1,0 +1,102 @@
+# =====================================================================
+#  .gitignore estricto - Sistema Inteligente de Control de Peaje
+#  NUNCA subir secretos, credenciales, keystores ni pesos pesados.
+# =====================================================================
+
+# ---------- Secretos y credenciales ----------
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+**/android/key.properties
+client_secret*.json
+credentials*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+**/secrets.h
+**/secrets.json
+token*.txt
+api_token*.txt
+
+# ---------- Pesos de modelos y artefactos pesados ----------
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+*.safetensors
+*.ckpt
+*.bin
+inferencia/modelos/*
+!inferencia/modelos/.gitkeep
+!inferencia/modelos/README.md
+runs/
+datasets/
+**/easyocr/
+
+# ---------- Evidencias de diagnóstico locales ----------
+diagnostico_entorno*.txt
+diagnostico_entorno*.json
+!docs/evidencias/.gitkeep
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+*.egg-info/
+.pytest_cache/
+
+# ---------- Laravel / PHP ----------
+web/vendor/
+web/node_modules/
+web/public/build/
+web/public/hot
+web/public/storage
+web/storage/*.key
+web/storage/app/exports/
+web/storage/logs/*.log
+web/database/*.sqlite
+web/database/*.sqlite-journal
+web/.phpunit.result.cache
+web/.phpunit.cache/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+
+# ---------- Flutter / Android ----------
+movil/build/
+movil/.dart_tool/
+movil/.flutter-plugins
+movil/.flutter-plugins-dependencies
+movil/.packages
+movil/android/.gradle/
+movil/android/local.properties
+movil/android/app/release/
+movil/android/app/debug/
+movil/ios/Pods/
+*.apk
+*.aab
+*.iml
+.idea/
+
+# ---------- Sistema / editores ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log
+*.zip

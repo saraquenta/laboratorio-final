@@ -1,0 +1,19 @@
+# =====================================================================
+#  Entorno MAMBA "placas-mamba" · lector EasyOCR (depende de PyTorch; mamba resuelve
+#  sus muchas dependencias mucho más rápido que conda).
+#  Crear:   mamba env create -f environment-mamba.yml
+#  Probar:  mamba run -n placas-mamba python scripts_entornos/placas_easyocr.py foto.jpg
+#  Nota: la primera ejecución descarga los modelos de EasyOCR (~94 MB) en modelos/easyocr.
+# =====================================================================
+name: placas-mamba
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - numpy=2.3.5
+  - opencv=4.13.0
+  - onnxruntime=1.32.0
+  - easyocr=1.7.2
+  - pyyaml=6.0.2
+  - pip
