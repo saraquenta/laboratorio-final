@@ -26,6 +26,12 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+        <env name="INFERENCE_URL" value="https://inferencia.test"/>
+        <env name="INFERENCE_TOKEN" value="token-de-prueba"/>
+        <env name="GOOGLE_CLIENT_ID" value="web-client-id.apps.googleusercontent.com"/>
+        <env name="GOOGLE_CLIENT_SECRET" value="secreto-de-prueba"/>
+        <env name="ADMIN_EMAIL" value="admin@prueba.test"/>
+        <env name="FORCE_HTTPS" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
