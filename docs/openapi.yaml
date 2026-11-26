@@ -1,0 +1,378 @@
+openapi: 3.0.3
+info:
+  title: Sistema Inteligente de Control de Peaje · API
+  version: 1.0.0
+  description: |
+    Dos APIs:
+    1. **API REST del sistema** (Laravel 12 en Render) bajo `/api/v1`, protegida con Sanctum (Bearer) salvo `/auth/google`.
+    2. **API de inferencia** (FastAPI en RunPod / Colab) protegida con el header `X-API-Token`. Laravel es su único cliente.
+servers:
+  - url: https://peaje-ia-web.onrender.com/api/v1
+    description: Web Laravel en Render (reemplace por su URL)
+  - url: https://POD_ID-8000.proxy.runpod.net
+    description: Servidor de inferencia FastAPI en RunPod (puerto HTTP 8000)
+tags:
+  - name: Autenticación
+  - name: Pasos
+  - name: Placas
+  - name: Casetas
+  - name: Agente
+  - name: Inferencia (RunPod)
+components:
+  securitySchemes:
+    bearerSanctum:
+      type: http
+      scheme: bearer
+      description: Token devuelto por POST /auth/google
+    apiTokenInferencia:
+      type: apiKey
+      in: header
+      name: X-API-Token
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string, example: "Acceso denegado: cuenta no autorizada" }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [administrador, operador] }
+        avatar: { type: string, nullable: true }
+        activo: { type: boolean }
+    Placa:
+      type: object
+      properties:
+        texto: { type: string, example: "2481KLM" }
+        texto_crudo: { type: string, example: "2481-KLM" }
+        formato_bolivia: { type: boolean, example: true }
+        confianza: { type: number, example: 0.91 }
+        confianza_deteccion: { type: number, example: 0.94 }
+        confianza_lectura: { type: number, example: 0.91 }
+        bbox: { type: array, items: { type: integer }, example: [290, 370, 470, 460] }
+    Vehiculo:
+      type: object
+      properties:
+        categoria: { type: string, enum: [auto, minibus, camion, bus, moto], example: camion }
+        confianza: { type: number, example: 0.88 }
+        area_mascara: { type: number, example: 0.31 }
+        bbox: { type: array, items: { type: integer }, example: [40, 120, 800, 560] }
+    ResultadoInferencia:
+      type: object
+      properties:
+        placa: { $ref: '#/components/schemas/Placa' }
+        vehiculo: { $ref: '#/components/schemas/Vehiculo' }
+        ejes: { type: integer, nullable: true, example: 3, description: "null en vista frontal/posterior" }
+        vista_vehiculo: { type: string, example: lateral, enum: [lateral, "3/4", frontal/posterior, indeterminada] }
+        keypoints:
+          type: array
+          description: Centros [x, y, conf] de las ruedas del lado cercano
+          items: { type: array, items: { type: number } }
+          example: [[170, 500, 0.95], [270, 500, 0.93], [680, 500, 0.96]]
+        llantas_detalle:
+          type: array
+          items:
+            type: object
+            properties:
+              conf: { type: number }
+              bbox: { type: array, items: { type: integer } }
+              lado_cercano: { type: boolean }
+              kps: { type: array, description: "5 keypoints: centro, contacto, superior, izquierda, derecha", items: { type: array, items: { type: number } } }
+        pasajeros:
+          type: object
+          properties:
+            conteo: { type: integer, example: 2 }
+            confianza_promedio: { type: number, nullable: true, example: 0.84 }
+        imagen_anotada_base64: { type: string, example: "data:image/jpeg;base64,..." }
+        latencia_ms: { type: number, example: 142.5 }
+    Paso:
+      type: object
+      properties:
+        id: { type: integer }
+        placa: { type: string, nullable: true }
+        formato_bolivia: { type: boolean }
+        vehiculo_registrado: { type: boolean }
+        categoria: { type: string }
+        ejes: { type: integer }
+        ejes_detectados: { type: integer, nullable: true }
+        vista_vehiculo: { type: string }
+        pasajeros: { type: integer, nullable: true }
+        monto_bs: { type: number, example: 30.0 }
+        saldo_despues_bs: { type: number, nullable: true }
+        estado_paso: { type: string, enum: [autorizado, sin_saldo, evasion, placa_ilegible] }
+        caseta: { type: string }
+        origen: { type: string, enum: [web, movil, api, seeder] }
+        imagen_url: { type: string, nullable: true }
+        senal_arduino: { type: string, enum: [G, R] }
+        detectado_at: { type: string, format: date-time }
+    RespuestaAgente:
+      type: object
+      properties:
+        respuesta: { type: string }
+        tipo: { type: string, enum: [navegacion, placa, consulta, fuera_de_dominio, ayuda, llm, error] }
+        accion:
+          type: object
+          nullable: true
+          properties:
+            tipo: { type: string, example: navegar }
+            url: { type: string, example: /modelos/m1 }
+            etiqueta: { type: string }
+        referencias:
+          type: array
+          items:
+            type: object
+            properties:
+              titulo: { type: string, example: "Historial de pasos de 5705KUE" }
+              url: { type: string, example: "/pasos?placa=5705KUE" }
+              url_absoluta: { type: string }
+        placa: { type: string, nullable: true }
+        estado_placa:
+          type: object
+          nullable: true
+          properties:
+            codigo: { type: integer, enum: [1, 2, 3, 4] }
+            nombre: { type: string, example: "Registrada y con paso" }
+        sugerencias: { type: array, items: { type: string } }
+        quisiste_decir: { type: string, nullable: true }
+        fuente: { type: string, enum: [ollama, determinista] }
+paths:
+  /auth/google:
+    post:
+      tags: [Autenticación]
+      summary: Intercambia un ID token de Google por un token Bearer (lista blanca)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token]
+              properties:
+                id_token: { type: string }
+                dispositivo: { type: string, example: app-android }
+      responses:
+        '200':
+          description: Autorizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string, example: "3|AbC..." }
+                  tipo: { type: string, example: Bearer }
+                  usuario: { $ref: '#/components/schemas/Usuario' }
+        '401': { description: Token de Google inválido o de otra aplicación, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: "Acceso denegado: cuenta no autorizada", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /yo:
+    get:
+      tags: [Autenticación]
+      security: [{ bearerSanctum: [] }]
+      summary: Usuario autenticado
+      responses:
+        '200': { description: OK }
+  /pasos/frame:
+    post:
+      tags: [Pasos]
+      security: [{ bearerSanctum: [] }]
+      summary: Envía un frame de la cámara → pipeline M1+M2+M3+M4 → registra el paso
+      description: |
+        `modo=continuo` (2-5 fps): solo registra cuando lee una placa boliviana válida y no duplica la misma placa en la misma caseta durante 60 s.
+        `modo=manual`: registra siempre que haya vehículo o placa (placa ilegible → alerta).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [imagen]
+              properties:
+                imagen: { type: string, format: binary }
+                caseta_id: { type: integer }
+                modo: { type: string, enum: [continuo, manual], default: manual }
+      responses:
+        '200':
+          description: Resultado (registrado o no)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registrado: { type: boolean }
+                  duplicado: { type: boolean }
+                  motivo: { type: string }
+                  paso: { $ref: '#/components/schemas/Paso' }
+                  alerta: { type: object, nullable: true }
+                  tarifa: { type: object, properties: { monto_bs: { type: number }, categoria: { type: string }, ejes: { type: integer }, detalle: { type: string } } }
+                  senal_arduino: { type: string, enum: [B, G, R, I] }
+                  contadores: { type: object }
+        '503': { description: Servidor de inferencia (RunPod) no disponible }
+  /placas/consultar:
+    post:
+      tags: [Placas]
+      security: [{ bearerSanctum: [] }]
+      summary: Consulta una placa (4 estados + similitud OCR + referencias exactas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [placa], properties: { placa: { type: string, example: 57O5KUE } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RespuestaAgente' } } } }
+  /placas/consultar-imagen:
+    post:
+      tags: [Placas]
+      security: [{ bearerSanctum: [] }]
+      summary: Lee la placa de una foto con M1 (RunPod) y la consulta
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [imagen], properties: { imagen: { type: string, format: binary } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RespuestaAgente' } } } }
+  /placas/{placa}/historial:
+    get:
+      tags: [Placas]
+      security: [{ bearerSanctum: [] }]
+      parameters:
+        - { name: placa, in: path, required: true, schema: { type: string, example: 5705KUE } }
+      responses:
+        '200':
+          description: Historial de pasos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  placa: { type: string }
+                  registrada: { type: boolean }
+                  vehiculo: { type: object, nullable: true }
+                  total_pasos: { type: integer }
+                  pasos: { type: array, items: { $ref: '#/components/schemas/Paso' } }
+  /casetas:
+    get:
+      tags: [Casetas]
+      security: [{ bearerSanctum: [] }]
+      summary: Casetas activas (selector de la app)
+      responses:
+        '200': { description: OK }
+  /casetas/{id}/resumen:
+    get:
+      tags: [Casetas]
+      security: [{ bearerSanctum: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Pasos, recaudación, pasajeros y alertas de hoy }
+  /agente/chat:
+    post:
+      tags: [Agente]
+      security: [{ bearerSanctum: [] }]
+      summary: Asistente guía estricto (navegación, placas, consultas; rechaza temas ajenos)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                mensaje: { type: string, example: "llévame a M3" }
+                imagen: { type: string, format: binary }
+                historial: { type: string, description: 'JSON [{"role":"user","content":"..."}]' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RespuestaAgente' } } } }
+  /health:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    get:
+      tags: [Inferencia (RunPod)]
+      summary: Estado, GPU, modelos (propios o fallback), Ollama, versiones y latencia base
+      responses:
+        '200': { description: OK }
+  /inferir:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Pipeline completo M1 + M2 + M3 + M4
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { imagen: { type: string, format: binary } } }
+          image/jpeg:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoInferencia' } } } }
+        '401': { description: X-API-Token inválido }
+  /inferir/m1:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Solo M1 (alias /inferir-placa). lector=fastocr|tesseract|easyocr|todos
+      parameters:
+        - { name: lector, in: query, schema: { type: string, enum: [fastocr, tesseract, easyocr, todos], default: fastocr } }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { imagen: { type: string, format: binary } } }
+      responses:
+        '200': { description: Placa, recorte, comparativa de entornos e imagen anotada }
+  /inferir/m2:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Solo M2 (segmentación de vehículos)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { imagen: { type: string, format: binary } } }
+      responses:
+        '200': { description: vehiculo, instancias, fuente_modelo, imagen anotada }
+  /inferir/m3:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Solo M3 (keypoints de llantas, ejes y vista)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { imagen: { type: string, format: binary } } }
+      responses:
+        '200': { description: ejes, vista_vehiculo, keypoints, llantas_detalle, nota, imagen anotada }
+  /inferir/m4:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Solo M4 (pasajeros, privacidad estricta)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { imagen: { type: string, format: binary } } }
+      responses:
+        '200': { description: pasajeros, privacidad, imagen con personas difuminadas }
+  /llm/chat:
+    servers: [{ url: https://POD_ID-8000.proxy.runpod.net }]
+    post:
+      tags: [Inferencia (RunPod)]
+      security: [{ apiTokenInferencia: [] }]
+      summary: Proxy a Ollama (qwen2.5:7b) dentro del Pod
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                messages: { type: array, items: { type: object, properties: { role: { type: string }, content: { type: string } } } }
+                model: { type: string, example: "qwen2.5:7b" }
+                format: { type: string, example: json }
+      responses:
+        '200': { description: "{modelo, contenido, latencia_ms}" }
+        '503': { description: Ollama no disponible }

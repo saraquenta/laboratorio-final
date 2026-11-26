@@ -33,6 +33,21 @@ class EstadoController extends Controller
         return response()->json($inferencia->health(10));
     }
 
+    /**
+     * Descarga la exportación de la BD (JSON o SQL) generada por `php artisan peaje:exportar-bd`.
+     * Útil en Render gratuito, que no ofrece consola.
+     */
+    public function exportar(string $formato)
+    {
+        abort_unless(in_array($formato, ['json', 'sql'], true), 404);
+        $dir = storage_path('app/exports/web_'.now()->format('Ymd_His').'_'.bin2hex(random_bytes(3)));
+        \Illuminate\Support\Facades\Artisan::call('peaje:exportar-bd', ['--salida' => $dir]);
+        $archivo = collect(glob($dir.'/peaje_bd_*.'.$formato) ?: [])->first();
+        abort_unless($archivo, 500, 'No se pudo generar la exportación');
+
+        return response()->download($archivo, basename($archivo))->deleteFileAfterSend();
+    }
+
     public function guardar(Request $request, ConfiguracionService $config)
     {
         $datos = $request->validate([

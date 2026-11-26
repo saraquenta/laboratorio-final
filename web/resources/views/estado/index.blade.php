@@ -49,6 +49,16 @@
                     <li class="list-group-item d-flex justify-content-between">HTTPS forzado <span class="badge text-bg-{{ request()->isSecure() ? 'success' : 'secondary' }}">{{ request()->isSecure() ? 'sí' : 'no (local)' }}</span></li>
                 </ul>
             </div>
+            @if (auth()->user()->esAdmin())
+                <div class="card mt-3">
+                    <div class="card-header"><i class="bi bi-database-down"></i> Exportar base de datos (para Google Drive)</div>
+                    <div class="card-body small">
+                        <p class="text-secondary">Mismo resultado que <code>php artisan peaje:exportar-bd</code> (sin secretos ni imágenes base64).</p>
+                        <a href="{{ route('estado.exportar', 'json') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-filetype-json"></i> Descargar JSON</a>
+                        <a href="{{ route('estado.exportar', 'sql') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-filetype-sql"></i> Descargar SQL</a>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 @endsection

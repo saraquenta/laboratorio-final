@@ -52,5 +52,6 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::resource('casetas', CasetaController::class)->except(['index', 'show']);
         Route::resource('usuarios', UsuarioController::class)->except(['show']);
         Route::post('/estado/configuracion', [EstadoController::class, 'guardar'])->name('estado.guardar');
+        Route::get('/estado/exportar-bd/{formato}', [EstadoController::class, 'exportar'])->whereIn('formato', ['json', 'sql'])->name('estado.exportar');
     });
 });

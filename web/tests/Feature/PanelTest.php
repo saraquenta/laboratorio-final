@@ -97,6 +97,12 @@ class PanelTest extends TestCase
         $this->assertTrue($alerta->fresh()->atendida);
     }
 
+    public function test_exportar_bd_desde_la_web_solo_admin(): void
+    {
+        $this->actingAs($this->admin)->get('/estado/exportar-bd/json')->assertOk()->assertDownload();
+        $this->actingAs(Usuario::factory()->create())->get('/estado/exportar-bd/sql')->assertForbidden();
+    }
+
     public function test_exportar_bd(): void
     {
         $dir = storage_path('framework/testing/export_'.uniqid());
